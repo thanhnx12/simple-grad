@@ -28,6 +28,23 @@ def sigmoid(tensor):
     return out
 
 
+def softmax(tensor, axis=-1):
+    shifted = tensor.data - np.max(tensor.data, axis=axis, keepdims=True)
+    exp = np.exp(shifted)
+    prob = exp / np.sum(exp, axis=axis, keepdims=True)
+    out = Tensor(prob, requires_grad=tensor.requires_grad)
+
+    def _backward():
+        if tensor.requires_grad:
+            grad_out = out.grad
+            dot = np.sum(grad_out * out.data, axis=axis, keepdims=True)
+            tensor.grad += out.data * (grad_out - dot)
+
+    out._backward = _backward
+    out._prev = {tensor, }
+    return out
+
+
 def matmul(tensor1, tensor2):
     assert isinstance(tensor2, Tensor), "Operand must be a Tensor"
     out = Tensor(tensor1.data @ tensor2.data, requires_grad=tensor1.requires_grad or tensor2.requires_grad)
@@ -41,5 +58,4 @@ def matmul(tensor1, tensor2):
     out._backward = _backward
     out._prev = {tensor1, tensor2}
     return out
-
 
