@@ -59,6 +59,40 @@ class Tensor:
         out._backward = _backward
         out._prev = {self, other}
         return out
+    def __sub__(self, other):
+        assert isinstance(other, Tensor), "Operand must be a Tensor"
+        out = Tensor(self.data - other.data, requires_grad=self.requires_grad or other.requires_grad)
+        
+        def _backward():
+            if self.requires_grad:
+                self.grad += out.grad
+            if other.requires_grad:
+                other.grad -= out.grad
+        out._backward = _backward
+        out._prev = {self, other}
+        return out
+    def __neg__(self):
+        out = Tensor(-self.data, requires_grad=self.requires_grad)
+        
+        def _backward():
+            if self.requires_grad:
+                self.grad -= out.grad
+        out._backward = _backward
+        out._prev = {self}
+        return out
+    def __truediv__(self, other):
+        assert isinstance(other, Tensor), "Operand must be a Tensor"
+        out = Tensor(self.data / other.data, requires_grad=self.requires_grad or other.requires_grad)
+        
+        def _backward():
+            if self.requires_grad:
+                self.grad += (1 / other.data) * out.grad
+            if other.requires_grad:
+                other.grad += -(self.data / other.data ** 2) * out.grad
+        out._backward = _backward
+        out._prev = {self, other}
+        return out
+            
     
     def backward(self):
         topo = []
