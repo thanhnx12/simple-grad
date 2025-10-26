@@ -2,6 +2,28 @@ import numpy as np
 import torch
 
 
+def _sum_to_shape(grad: np.ndarray, shape: tuple[int, ...]) -> np.ndarray:
+    """Sum gradients to match an operand's broadcasted shape."""
+    if grad.shape == shape:
+        return grad
+
+    result = grad
+    shape = tuple(shape)
+
+    # Remove leading broadcasted dimensions.
+    while result.ndim > len(shape):
+        result = result.sum(axis=0)
+
+    if not shape:
+        return result.reshape(shape)
+
+    for axis, size in enumerate(shape):
+        if size == 1:
+            result = result.sum(axis=axis, keepdims=True)
+
+    return result.reshape(shape)
+
+
 class Tensor:
     def __init__(self, data, requires_grad=False):
         self.data = np.array(data, dtype=np.float32)
@@ -38,9 +60,9 @@ class Tensor:
         
         def _backward():
             if self.requires_grad:
-                self.grad += out.grad
+                self.grad += _sum_to_shape(out.grad, self.data.shape)
             if other.requires_grad:
-                other.grad += out.grad
+                other.grad += _sum_to_shape(out.grad, other.data.shape)
         
         out._backward = _backward
         out._prev = {self, other}
@@ -52,9 +74,9 @@ class Tensor:
 
         def _backward():
             if self.requires_grad:
-                self.grad += other.data * out.grad
+                self.grad += _sum_to_shape(other.data * out.grad, self.data.shape)
             if other.requires_grad:
-                other.grad += self.data * out.grad
+                other.grad += _sum_to_shape(self.data * out.grad, other.data.shape)
 
         out._backward = _backward
         out._prev = {self, other}
