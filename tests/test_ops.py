@@ -3,7 +3,7 @@ import torch
 from torch.nn import functional as F 
 
 from simplegrad.tensor import Tensor
-from simplegrad.ops import relu, sigmoid, matmul
+from simplegrad.ops import relu, sigmoid, matmul, conv2d
 
 
 def test_relu():
@@ -89,3 +89,33 @@ def test_elemwise_mul():
                                rtol=1.3e-6, atol=1e-5)
     np.testing.assert_allclose(b.grad.data, pt_b.grad.detach().numpy(),
                                rtol=1.3e-6, atol=1e-5)
+
+
+def test_conv2d():
+    pt_x = torch.rand((2, 3, 5, 5), dtype=torch.float32, requires_grad=True)
+    pt_w = torch.rand((4, 3, 3, 3), dtype=torch.float32, requires_grad=True)
+    pt_b = torch.rand(4, dtype=torch.float32, requires_grad=True)
+
+    x = Tensor.from_torch(pt_x)
+    w = Tensor.from_torch(pt_w)
+    b = Tensor.from_torch(pt_b)
+
+    expected = F.conv2d(pt_x, pt_w, pt_b, stride=1, padding=0, dilation=1)
+    result = conv2d(x, w, b)
+
+    np.testing.assert_allclose(
+        result.data, expected.detach().numpy(), rtol=1.3e-6, atol=1e-5
+    )
+
+    expected.backward(torch.ones_like(expected))
+    result.backward()
+
+    np.testing.assert_allclose(
+        x.grad, pt_x.grad.detach().numpy(), rtol=1.3e-6, atol=1e-5
+    )
+    np.testing.assert_allclose(
+        w.grad, pt_w.grad.detach().numpy(), rtol=1.3e-6, atol=1e-5
+    )
+    np.testing.assert_allclose(
+        b.grad, pt_b.grad.detach().numpy(), rtol=1.3e-6, atol=1e-5
+    )
